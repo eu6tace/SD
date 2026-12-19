@@ -10,7 +10,10 @@ from fastapi import HTTPException
 def validate_init_data(init_data: str, bot_token: str, max_age_seconds: int = 3600) -> dict:
     """Validate Telegram Mini App initData and return the verified user payload."""
     try:
-        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        parsed_pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+        if len({key for key, _ in parsed_pairs}) != len(parsed_pairs):
+            raise ValueError("Duplicate initData keys")
+        pairs = dict(parsed_pairs)
         received_hash = pairs.pop("hash")
         auth_date = int(pairs["auth_date"])
     except (ValueError, KeyError, TypeError) as exc:
@@ -32,6 +35,6 @@ def validate_init_data(init_data: str, bot_token: str, max_age_seconds: int = 36
         user = json.loads(user_raw)
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=401, detail="Invalid Telegram user payload") from exc
-    if not isinstance(user, dict) or not isinstance(user.get("id"), int):
+    if not isinstance(user, dict) or type(user.get("id")) is not int:
         raise HTTPException(status_code=401, detail="Invalid Telegram user payload")
     return user
