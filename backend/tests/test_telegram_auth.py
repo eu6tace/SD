@@ -55,3 +55,15 @@ def test_missing_user_is_rejected():
     with pytest.raises(HTTPException) as exc:
         validate_init_data(urlencode(values), TOKEN)
     assert exc.value.status_code == 401
+
+
+def test_duplicate_init_data_keys_are_rejected():
+    with pytest.raises(HTTPException) as exc:
+        validate_init_data("auth_date=1&auth_date=2&hash=invalid", TOKEN)
+    assert exc.value.status_code == 401
+
+
+def test_non_integer_user_id_is_rejected():
+    with pytest.raises(HTTPException) as exc:
+        validate_init_data(make_init_data(user={"id": True}), TOKEN)
+    assert exc.value.status_code == 401
