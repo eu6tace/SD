@@ -16,7 +16,7 @@ def upgrade() -> None:
         sa.Column("username", sa.String(255), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.UniqueConstraint("telegram_id", name="uq_channels_telegram_id"))
+        )
     op.create_index("ix_channels_telegram_id", "channels", ["telegram_id"], unique=True)
 
     op.create_table("channel_snapshots",
