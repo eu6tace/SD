@@ -1,28 +1,37 @@
 # Development status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ## Baseline
 
-The supplied `tg-analytics-starter.zip` is the project scaffold and remains the source of truth. It contains a FastAPI/aiogram backend, SQLAlchemy entities, Telegram Mini App authentication, a React/Vite UI, Docker Compose, and initial product constraints.
+The supplied `tg-analytics-starter.zip` remains the project scaffold and source of truth. The repository contains the core FastAPI/aiogram backend, SQLAlchemy entities, Telegram Mini App authentication, React/Vite frontend, and Docker Compose setup.
 
-## Work started
+## Implemented
 
-- Added root pytest configuration so tests can import the backend package consistently from the repository root.
-- Expanded Telegram Mini App authentication tests for valid signatures, tampering, missing fields, and stale/future timestamps.
-- Added GitHub Actions CI for backend tests and frontend production build.
+- Root pytest configuration.
+- Telegram Mini App `initData` signature, age, duplicate-key, and user-ID validation with regression tests.
+- GitHub Actions workflow for backend tests and frontend production build.
+- Initial Alembic configuration and migration for the current SQLAlchemy persistence entities: channels, subscriber snapshots, posts, reaction snapshots, and processed update IDs.
+- Backend image now includes migration assets.
+- Docker Compose starts the API only after applying `alembic upgrade head`.
+
+## Verification
+
+- Previous CI run for commit `3edde352a3cd800577d933573ac4f56e4697fd0c`: backend tests and frontend build both passed.
+- CI runs for the Alembic/migration commits are queued at the time of this update; their outcome is not yet verified.
+- No live PostgreSQL migration has yet been executed in this environment.
 
 ## Known gaps (not yet implemented)
 
-- Database migrations and lifecycle management.
 - Channel onboarding and bot-admin permission verification.
-- Bot update ingestion, update idempotency, and persistent collectors.
-- Subscriber snapshots and reaction history collection.
+- Bot update ingestion, update idempotency in the actual handlers, and persistent collectors.
+- Scheduled subscriber snapshots and reaction history collection.
 - Authenticated API endpoints backed by PostgreSQL.
 - Real dashboard data and channel management UI.
 - Report generation and notification rules.
 - Production deployment, HTTPS, backup/restore, and operational monitoring.
+- Full OSS dependency/reuse audit and license inventory.
 
 ## Data integrity rules
 
-Never infer views, forwards, or historical channel statistics from Bot API data. Missing metrics must remain unavailable (`null`) rather than being represented as zero. Store collection timestamps and source/provenance for every collected metric.
+Never infer views, forwards, or historical channel statistics from Bot API data. Missing metrics must remain unavailable (`null`) rather than being represented as zero. Store collection timestamps and source/provenance for every collected metric. Distinguish Official, Collected, Calculated, and Unavailable values in the UI and API.
