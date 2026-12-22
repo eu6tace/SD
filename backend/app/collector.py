@@ -1,0 +1,123 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.db.session import AsyncSessionLocal
+from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot
+
+
+def message_content(message) -> tuple[str | None, str]:
+    text = message.text or message.caption
+    if message.photo:
+        kind = "photo"
+    elif message.video:
+        kind = "video"
+    elif message.animation:
+        kind = "animation"
+    elif message.document:
+        kind = "document"
+    elif message.audio:
+        kind = "audio"
+    elif message.voice:
+        kind = "voice"
+    elif message.video_note:
+        kind = "video_note"
+    elif message.sticker:
+        kind = "sticker"
+    else:
+        kind = "text"
+    return text, kind
+
+
+async def collect_channel_post(message) -> bool:
+    """Persist a post only for a channel already registered by its owner."""
+    async with AsyncSessionLocal() as session:
+        channel = await session.scalar(
+            select(Channel).where(Channel.telegram_id == message.chat.id, Channel.is_active.is_(True))
+        )
+        if channel is None:
+            return False
+
+        body, media_type = message_content(message)
+        statement = (
+            insert(Post)
+            .values(
+                channel_id=channel.id,
+                message_id=message.message_id,
+                published_at=message.date,
+                text=body,
+                media_type=media_type,
+            )
+            .on_conflict_do_nothing(index_elements=["channel_id", "message_id"])
+        )
+        await session.execute(statement)
+        await session.commit()
+        return True
+
+
+def reaction_rows(reactions) -> list[tuple[str, int]]:
+    rows: list[tuple[str, int]] = []
+    for item in reactions:
+        reaction_type = item.type
+        if reaction_type.type == "emoji":
+            key = reaction_type.emoji
+        elif reaction_type.type == "custom_emoji":
+            key = f"custom:{reaction_type.custom_emoji_id}"
+        else:
+            key = reaction_type.type
+        rows.append((key, item.total_count))
+    return rows
+
+
+async def collect_reaction_counts(update) -> bool:
+    """Store the Bot API's aggregate reaction counts as timestamped observations."""
+    async with AsyncSessionLocal() as session:
+        channel = await session.scalar(
+            select(Channel).where(Channel.telegram_id == update.chat.id, Channel.is_active.is_(True))
+        )
+        if channel is None:
+            return False
+        post = await session.scalar(
+            select(Post).where(
+                Post.channel_id == channel.id,
+                Post.message_id == update.message_id,
+            )
+        )
+        if post is None:
+            return False
+
+        captured_at = update.date
+        if captured_at.tzinfo is None:
+            captured_at = captured_at.replace(tzinfo=timezone.utc)
+        for emoji, count in reaction_rows(update.reactions):
+            exists = await session.scalar(
+                select(PostReactionSnapshot.id).where(
+                    PostReactionSnapshot.post_id == post.id,
+                    PostReactionSnapshot.emoji == emoji,
+                    PostReactionSnapshot.captured_at == captured_at,
+                )
+            )
+            if exists is None:
+                session.add(PostReactionSnapshot(
+                    post_id=post.id,
+                    emoji=emoji,
+                    count=count,
+                    captured_at=captured_at,
+                ))
+        await session.commit()
+        return True
+
+
+async def collect_subscriber_snapshot(bot, channel: Channel) -> int:
+    """Read the current official member count and persist a timestamped snapshot."""
+    count = await bot.get_chat_member_count(channel.telegram_id)
+    async with AsyncSessionLocal() as session:
+        session.add(ChannelSnapshot(
+            channel_id=channel.id,
+            subscriber_count=count,
+            captured_at=datetime.now(timezone.utc),
+            source="bot_api",
+        ))
+        await session.commit()
+    return count
