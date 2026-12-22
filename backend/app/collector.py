@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.db.session import AsyncSessionLocal
 from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot
 
 
@@ -32,6 +31,7 @@ def message_content(message) -> tuple[str | None, str]:
 
 async def collect_channel_post(message) -> bool:
     """Persist a post only for a channel already registered by its owner."""
+    from app.db.session import AsyncSessionLocal
     async with AsyncSessionLocal() as session:
         channel = await session.scalar(
             select(Channel).where(Channel.telegram_id == message.chat.id, Channel.is_active.is_(True))
@@ -75,6 +75,7 @@ def reaction_rows(reactions) -> list[tuple[str, int]]:
 
 async def collect_reaction_counts(update) -> bool:
     """Store the Bot API's aggregate reaction counts as timestamped observations."""
+    from app.db.session import AsyncSessionLocal
     async with AsyncSessionLocal() as session:
         channel = await session.scalar(
             select(Channel).where(Channel.telegram_id == update.chat.id, Channel.is_active.is_(True))
@@ -114,6 +115,7 @@ async def collect_reaction_counts(update) -> bool:
 
 async def collect_subscriber_snapshot(bot, channel: Channel) -> int:
     """Read the current official member count and persist a timestamped snapshot."""
+    from app.db.session import AsyncSessionLocal
     count = await bot.get_chat_member_count(channel.telegram_id)
     async with AsyncSessionLocal() as session:
         session.add(ChannelSnapshot(
