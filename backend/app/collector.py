@@ -49,7 +49,10 @@ async def collect_channel_post(message) -> bool:
                 text=body,
                 media_type=media_type,
             )
-            .on_conflict_do_nothing(index_elements=["channel_id", "message_id"])
+            .on_conflict_do_update(
+                index_elements=["channel_id", "message_id"],
+                set_={"published_at": message.date, "text": body, "media_type": media_type},
+            )
         )
         await session.execute(statement)
         await session.commit()
