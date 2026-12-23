@@ -1,6 +1,6 @@
 import pytest
 
-from app.api.routes import parse_chat_reference
+from app.api.channel_identifiers import parse_chat_reference
 
 
 def test_parse_public_channel_username():
