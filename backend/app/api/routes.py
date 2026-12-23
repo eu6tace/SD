@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.channel_identifiers import parse_chat_reference
 from app.api.deps import require_owner
 from app.core.config import settings
 from app.db.session import get_session
@@ -15,13 +16,6 @@ from app.models.entities import Channel
 router = APIRouter(prefix="/api")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 OwnerDep = Annotated[dict, Depends(require_owner)]
-
-
-def parse_chat_reference(value: str) -> str | int:
-    normalized = value.strip()
-    if not normalized:
-        raise ValueError("Channel identifier is required")
-    return int(normalized) if normalized.lstrip("-").isdigit() else normalized
 
 
 class ChannelCreate(BaseModel):
