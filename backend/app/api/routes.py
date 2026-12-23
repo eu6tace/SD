@@ -17,6 +17,13 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 OwnerDep = Annotated[dict, Depends(require_owner)]
 
 
+def parse_chat_reference(value: str) -> str | int:
+    normalized = value.strip()
+    if not normalized:
+        raise ValueError("Channel identifier is required")
+    return int(normalized) if normalized.lstrip("-").isdigit() else normalized
+
+
 class ChannelCreate(BaseModel):
     # Accept a public @username or a numeric chat ID (including private channels).
     chat: str = Field(min_length=2, max_length=255)
@@ -47,12 +54,10 @@ async def list_channels(_: OwnerDep, session: SessionDep):
 
 @router.post("/channels", status_code=status.HTTP_201_CREATED)
 async def add_channel(payload: ChannelCreate, _: OwnerDep, session: SessionDep):
-    raw_chat = payload.chat.strip()
-    if not raw_chat:
-        raise HTTPException(status_code=422, detail="Channel identifier is required")
-    chat_ref: str | int = raw_chat
-    if raw_chat.lstrip("-").isdigit():
-        chat_ref = int(raw_chat)
+    try:
+        chat_ref = parse_chat_reference(payload.chat)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     bot = Bot(settings.bot_token)
     try:
