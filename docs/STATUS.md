@@ -17,8 +17,8 @@ The supplied `tg-analytics-starter.zip` remains the project scaffold and source 
 
 ## Verification
 
-- Previous CI run for commit `3edde352a3cd800577d933573ac4f56e4697fd0c`: backend tests and frontend build both passed.
-- CI runs for the Alembic/migration commits are queued at the time of this update; their outcome is not yet verified.
+- GitHub Actions run for commit `2b8c179cead266449ac05a0e3aca5c967d756b4c` passed both backend tests and frontend production build. Earlier intermediate collector commits `b17245a` and `3b9e9b7` had backend failures; the later `2b8c179` run passed after the import fix.
+- CI runs for channel API commits `9d42ab9`, `fb1d7ab`, `d135ffb`, `d4c928d`, `3b605d1`, and the current documentation commit are queued/in progress; no result is claimed yet.
 - No live PostgreSQL migration has yet been executed in this environment.
 
 ## Known gaps (not yet implemented)
