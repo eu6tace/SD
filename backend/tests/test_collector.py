@@ -45,3 +45,39 @@ def test_complete_reaction_state_keeps_new_custom_emoji():
         SimpleNamespace(type=SimpleNamespace(type="custom_emoji", custom_emoji_id="123"), total_count=2),
     ]
     assert complete_reaction_state(set(), reactions) == {"custom:123": 2}
+
+
+def test_claim_update_without_context_is_noop():
+    import asyncio
+    from app.collector import claim_update, current_update_id
+
+    class Session:
+        async def scalar(self, statement):
+            raise AssertionError("database must not be queried without update id")
+
+    token = current_update_id.set(None)
+    try:
+        assert asyncio.run(claim_update(Session())) is True
+    finally:
+        current_update_id.reset(token)
+
+
+def test_claim_update_uses_update_id_and_insert_statement():
+    import asyncio
+    from app.collector import claim_update, current_update_id
+
+    class Session:
+        statement = None
+
+        async def scalar(self, statement):
+            self.statement = statement
+            return 987654
+
+    session = Session()
+    token = current_update_id.set(987654)
+    try:
+        assert asyncio.run(claim_update(session)) is True
+        assert session.statement is not None
+        assert "processed_updates" in str(session.statement)
+    finally:
+        current_update_id.reset(token)
