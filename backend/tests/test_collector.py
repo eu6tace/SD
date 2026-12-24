@@ -27,3 +27,21 @@ def test_reaction_rows_support_standard_and_custom_emoji():
         SimpleNamespace(type=SimpleNamespace(type="custom_emoji", custom_emoji_id="123"), total_count=2),
     ]
     assert reaction_rows(reactions) == [("🔥", 4), ("custom:123", 2)]
+
+
+def test_complete_reaction_state_zeroes_removed_emojis():
+    from app.collector import complete_reaction_state
+
+    reactions = [
+        SimpleNamespace(type=SimpleNamespace(type="emoji", emoji="🔥"), total_count=3),
+    ]
+    assert complete_reaction_state({"🔥", "👍"}, reactions) == {"🔥": 3, "👍": 0}
+
+
+def test_complete_reaction_state_keeps_new_custom_emoji():
+    from app.collector import complete_reaction_state
+
+    reactions = [
+        SimpleNamespace(type=SimpleNamespace(type="custom_emoji", custom_emoji_id="123"), total_count=2),
+    ]
+    assert complete_reaction_state(set(), reactions) == {"custom:123": 2}
