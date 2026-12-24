@@ -1,11 +1,12 @@
 import asyncio
 
 from aiogram import Bot, Dispatcher
+from aiogram import BaseMiddleware
 from aiogram.filters import CommandStart
 from aiogram.types import (
     InlineKeyboardButton, InlineKeyboardMarkup, Message, Update, WebAppInfo,
 )
-from app.collector import (\n    collect_active_subscriber_snapshots, collect_channel_post, collect_reaction_counts,\n)
+from app.collector import (\n    collect_active_subscriber_snapshots, collect_channel_post, collect_reaction_counts, current_update_id,\n)
 from app.core.config import settings
 
 bot = Bot(settings.bot_token)
