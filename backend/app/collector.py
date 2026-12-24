@@ -73,6 +73,12 @@ def reaction_rows(reactions) -> list[tuple[str, int]]:
     return rows
 
 
+def complete_reaction_state(known_emojis: set[str], reactions) -> dict[str, int]:
+    """Return the complete current aggregate state, zeroing previously seen keys."""
+    current_counts = dict(reaction_rows(reactions))
+    return {emoji: current_counts.get(emoji, 0) for emoji in known_emojis | set(current_counts)}
+
+
 async def collect_reaction_counts(update) -> bool:
     """Store a complete aggregate reaction state, including removed reactions as zero."""
     from app.db.session import AsyncSessionLocal
@@ -102,18 +108,17 @@ async def collect_reaction_counts(update) -> bool:
         known_emojis = set((await session.scalars(
             select(PostReactionSnapshot.emoji).where(PostReactionSnapshot.post_id == post.id)
         )).all())
-        current_counts = dict(reaction_rows(update.reactions))
-        all_emojis = known_emojis | set(current_counts)
+        current_counts = complete_reaction_state(known_emojis, update.reactions)
 
-        for emoji in sorted(all_emojis):
+        for emoji in sorted(current_counts):
             statement = insert(PostReactionSnapshot).values(
                 post_id=post.id,
                 emoji=emoji,
-                count=current_counts.get(emoji, 0),
+                count=current_counts[emoji],
                 captured_at=captured_at,
             ).on_conflict_do_update(
                 constraint="uq_post_reaction_snapshot",
-                set_={"count": current_counts.get(emoji, 0)},
+                set_={"count": current_counts[emoji]},
             )
             await session.execute(statement)
 
