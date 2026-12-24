@@ -1,16 +1,31 @@
 import asyncio
 
-from aiogram import Bot, Dispatcher
-from aiogram import BaseMiddleware
+from aiogram import BaseMiddleware, Bot, Dispatcher
 from aiogram.filters import CommandStart
-from aiogram.types import (
-    InlineKeyboardButton, InlineKeyboardMarkup, Message, Update, WebAppInfo,
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, Update, WebAppInfo
+
+from app.collector import (
+    collect_active_subscriber_snapshots,
+    collect_channel_post,
+    collect_reaction_counts,
+    current_update_id,
 )
-from app.collector import (\n    collect_active_subscriber_snapshots, collect_channel_post, collect_reaction_counts, current_update_id,\n)
 from app.core.config import settings
 
 bot = Bot(settings.bot_token)
 dp = Dispatcher()
+
+
+class UpdateIdMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event: Update, data):
+        token = current_update_id.set(event.update_id)
+        try:
+            return await handler(event, data)
+        finally:
+            current_update_id.reset(token)
+
+
+dp.update.outer_middleware(UpdateIdMiddleware())
 
 
 @dp.message(CommandStart())
@@ -34,7 +49,6 @@ async def on_channel_post(message: Message):
 
 @dp.edited_channel_post()
 async def on_edited_channel_post(message: Message):
-    # Reuse the post collector; its unique key prevents duplicate rows.
     await collect_channel_post(message)
 
 
@@ -43,22 +57,38 @@ async def on_reaction_count(update):
     await collect_reaction_counts(update)
 
 
-async def main():
-    if settings.polling_enabled:
-        scheduler_task = asyncio.create_task(subscriber_snapshot_loop())
+async def subscriber_snapshot_loop():
+    """Collect official subscriber counts on a bounded periodic schedule."""
+    interval = max(300, settings.subscriber_snapshot_interval_seconds)
+    while True:
         try:
-            await dp.start_polling(
-                bot,
-                allowed_updates=[
-                    "message", "channel_post", "edited_channel_post",
-                    "message_reaction", "message_reaction_count",
-                ],
-            )
-        finally:
-            scheduler_task.cancel()
-            await asyncio.gather(scheduler_task, return_exceptions=True)
-            await bot.session.close()
-    else:
+            await collect_active_subscriber_snapshots(bot)
+        except Exception:
+            # Retry on the next cycle; polling must remain available.
+            pass
+        await asyncio.sleep(interval)
+
+
+async def main():
+    if not settings.polling_enabled:
+        await bot.session.close()
+        return
+
+    scheduler_task = asyncio.create_task(subscriber_snapshot_loop())
+    try:
+        await dp.start_polling(
+            bot,
+            allowed_updates=[
+                "message",
+                "channel_post",
+                "edited_channel_post",
+                "message_reaction",
+                "message_reaction_count",
+            ],
+        )
+    finally:
+        scheduler_task.cancel()
+        await asyncio.gather(scheduler_task, return_exceptions=True)
         await bot.session.close()
 
 
