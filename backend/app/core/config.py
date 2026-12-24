@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://tg_analytics:tg_analytics@localhost:5432/tg_analytics"
     init_data_max_age_seconds: int = 3600
     polling_enabled: bool = True
+    subscriber_snapshot_interval_seconds: int = 21600
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
