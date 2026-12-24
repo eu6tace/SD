@@ -74,8 +74,10 @@ def reaction_rows(reactions) -> list[tuple[str, int]]:
 
 
 async def collect_reaction_counts(update) -> bool:
-    """Store the Bot API's aggregate reaction counts as timestamped observations."""
+    """Store a complete aggregate reaction state, including removed reactions as zero."""
     from app.db.session import AsyncSessionLocal
+    from app.models.entities import PostReactionSnapshot
+
     async with AsyncSessionLocal() as session:
         channel = await session.scalar(
             select(Channel).where(Channel.telegram_id == update.chat.id, Channel.is_active.is_(True))
@@ -94,21 +96,27 @@ async def collect_reaction_counts(update) -> bool:
         captured_at = update.date
         if captured_at.tzinfo is None:
             captured_at = captured_at.replace(tzinfo=timezone.utc)
-        for emoji, count in reaction_rows(update.reactions):
-            exists = await session.scalar(
-                select(PostReactionSnapshot.id).where(
-                    PostReactionSnapshot.post_id == post.id,
-                    PostReactionSnapshot.emoji == emoji,
-                    PostReactionSnapshot.captured_at == captured_at,
-                )
+
+        # The update is a full aggregate state. Preserve previously observed emoji keys
+        # and explicitly write zero when an emoji disappears from the current payload.
+        known_emojis = set((await session.scalars(
+            select(PostReactionSnapshot.emoji).where(PostReactionSnapshot.post_id == post.id)
+        )).all())
+        current_counts = dict(reaction_rows(update.reactions))
+        all_emojis = known_emojis | set(current_counts)
+
+        for emoji in sorted(all_emojis):
+            statement = insert(PostReactionSnapshot).values(
+                post_id=post.id,
+                emoji=emoji,
+                count=current_counts.get(emoji, 0),
+                captured_at=captured_at,
+            ).on_conflict_do_update(
+                constraint="uq_post_reaction_snapshot",
+                set_={"count": current_counts.get(emoji, 0)},
             )
-            if exists is None:
-                session.add(PostReactionSnapshot(
-                    post_id=post.id,
-                    emoji=emoji,
-                    count=count,
-                    captured_at=captured_at,
-                ))
+            await session.execute(statement)
+
         await session.commit()
         return True
 
