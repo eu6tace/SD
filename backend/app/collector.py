@@ -1,9 +1,24 @@
 from datetime import datetime, timezone
+from contextvars import ContextVar
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot
+from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot, ProcessedUpdate
+
+current_update_id: ContextVar[int | None] = ContextVar("current_update_id", default=None)
+
+
+async def claim_update(session) -> bool:
+    """Claim the current Telegram update inside the caller's data transaction."""
+    update_id = current_update_id.get()
+    if update_id is None:
+        return True
+    statement = insert(ProcessedUpdate).values(
+        update_id=update_id,
+        processed_at=datetime.now(timezone.utc),
+    ).on_conflict_do_nothing().returning(ProcessedUpdate.update_id)
+    return (await session.scalar(statement)) is not None
 
 
 def message_content(message) -> tuple[str | None, str]:
@@ -37,6 +52,9 @@ async def collect_channel_post(message) -> bool:
             select(Channel).where(Channel.telegram_id == message.chat.id, Channel.is_active.is_(True))
         )
         if channel is None:
+            return False
+
+        if not await claim_update(session):
             return False
 
         body, media_type = message_content(message)
@@ -102,6 +120,9 @@ async def collect_reaction_counts(update) -> bool:
         captured_at = update.date
         if captured_at.tzinfo is None:
             captured_at = captured_at.replace(tzinfo=timezone.utc)
+
+        if not await claim_update(session):
+            return False
 
         # The update is a full aggregate state. Preserve previously observed emoji keys
         # and explicitly write zero when an emoji disappears from the current payload.
