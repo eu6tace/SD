@@ -13,7 +13,7 @@ The supplied `tg-analytics-starter.zip` remains the original project scaffold. T
 - Alembic initial schema for channels, subscriber snapshots, posts, reaction snapshots, and processed update IDs.
 - Docker Compose startup applies migrations before API startup.
 - Owner-only channel list/add/disable API. Add verifies the resolved chat is a channel and the bot is an administrator or creator.
-- Bot API collector for channel posts, edits, aggregate reaction count updates, and explicit subscriber-count snapshot helper.
+- Bot API collector for channel posts, edits, aggregate reaction count updates, and periodic subscriber-count snapshots for active channels.\n- Telegram update_id is propagated through aiogram update middleware and claimed in the same PostgreSQL transaction as the corresponding post/reaction write via processed_updates; duplicate deliveries are ignored.\n- Reaction snapshots preserve previously seen emoji keys and explicitly record zero when a reaction disappears from the current aggregate state.
 - Mini App now loads Telegram WebApp JS, sends raw `initData` to the backend, displays API errors, lists channels, adds channels, and disables monitoring.
 - Dashboard endpoint now queries persisted subscriber snapshots and posts. It returns null plus `Unavailable` when subscriber data is missing, and labels derived 7-day growth as `Calculated`.
 
@@ -47,3 +47,12 @@ Telegram documents that updates are retained for no longer than 24 hours. Aggreg
 - Production Mini App requires an HTTPS URL.
 - Bot polling must run as one instance.
 - No real Telegram credentials were used in CI.
+
+
+## Latest implementation increment
+
+- Added transactional update claiming: the processed_updates insert is executed in the same SQLAlchemy session/transaction as post or reaction persistence. A duplicate update_id returns without writing data.
+- Added aiogram update middleware to expose the current Telegram update ID to collector functions.
+- Added periodic subscriber snapshots for active channels. Default interval is 6 hours; values below 5 minutes are clamped to 5 minutes. Each channel is isolated so one inaccessible channel does not stop the rest.
+- Added unit coverage for update-claim SQL construction and reaction-state normalization.
+- CI status for the latest commit must be checked in GitHub Actions before treating the changes as verified. No live PostgreSQL or Telegram credentials were used.
