@@ -1,17 +1,18 @@
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.channel_identifiers import parse_chat_reference
 from app.api.deps import require_owner
 from app.core.config import settings
 from app.db.session import get_session
-from app.models.entities import Channel
+from app.models.entities import Channel, ChannelSnapshot, Post
 
 router = APIRouter(prefix="/api")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -19,7 +20,6 @@ OwnerDep = Annotated[dict, Depends(require_owner)]
 
 
 class ChannelCreate(BaseModel):
-    # Accept a public @username or a numeric chat ID (including private channels).
     chat: str = Field(min_length=2, max_length=255)
 
 
@@ -31,19 +31,22 @@ async def me(user: OwnerDep):
 @router.get("/channels")
 async def list_channels(_: OwnerDep, session: SessionDep):
     channels = (await session.scalars(select(Channel).order_by(Channel.created_at.desc()))).all()
-    return {
-        "items": [
-            {
-                "id": item.id,
-                "telegram_id": item.telegram_id,
-                "title": item.title,
-                "username": item.username,
-                "is_active": item.is_active,
-                "status": "Official",
-            }
-            for item in channels
-        ]
-    }
+    items = []
+    for channel in channels:
+        latest = await session.scalar(
+            select(ChannelSnapshot).where(ChannelSnapshot.channel_id == channel.id)
+            .order_by(ChannelSnapshot.captured_at.desc()).limit(1)
+        )
+        items.append({
+            "id": channel.id,
+            "telegram_id": channel.telegram_id,
+            "title": channel.title,
+            "username": channel.username,
+            "is_active": channel.is_active,
+            "subscribers": latest.subscriber_count if latest else None,
+            "subscribers_status": "Official" if latest else "Unavailable",
+        })
+    return {"items": items}
 
 
 @router.post("/channels", status_code=status.HTTP_201_CREATED)
@@ -73,12 +76,8 @@ async def add_channel(payload: ChannelCreate, _: OwnerDep, session: SessionDep):
 
     channel = await session.scalar(select(Channel).where(Channel.telegram_id == chat.id))
     if channel is None:
-        channel = Channel(
-            telegram_id=chat.id,
-            title=chat.title or str(chat.id),
-            username=chat.username,
-            is_active=True,
-        )
+        channel = Channel(telegram_id=chat.id, title=chat.title or str(chat.id),
+                          username=chat.username, is_active=True)
         session.add(channel)
     else:
         channel.title = chat.title or channel.title
@@ -88,12 +87,8 @@ async def add_channel(payload: ChannelCreate, _: OwnerDep, session: SessionDep):
     await session.commit()
     await session.refresh(channel)
     return {
-        "id": channel.id,
-        "telegram_id": channel.telegram_id,
-        "title": channel.title,
-        "username": channel.username,
-        "is_active": channel.is_active,
-        "status": "Official",
+        "id": channel.id, "telegram_id": channel.telegram_id, "title": channel.title,
+        "username": channel.username, "is_active": channel.is_active, "status": "Official",
     }
 
 
@@ -108,19 +103,65 @@ async def disable_channel(channel_id: int, _: OwnerDep, session: SessionDep):
 
 @router.get("/dashboard")
 async def dashboard(_: OwnerDep, session: SessionDep):
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=7)
     channels = (await session.scalars(
         select(Channel).where(Channel.is_active.is_(True)).order_by(Channel.title)
     )).all()
-    # Metrics are intentionally null until persisted observations exist.
+
+    latest_total = 0
+    baseline_total = 0
+    all_have_latest = bool(channels)
+    all_have_baseline = bool(channels)
+    channel_items = []
+
+    for channel in channels:
+        latest = await session.scalar(
+            select(ChannelSnapshot).where(ChannelSnapshot.channel_id == channel.id)
+            .order_by(ChannelSnapshot.captured_at.desc()).limit(1)
+        )
+        baseline = await session.scalar(
+            select(ChannelSnapshot).where(
+                ChannelSnapshot.channel_id == channel.id,
+                ChannelSnapshot.captured_at <= cutoff,
+            ).order_by(ChannelSnapshot.captured_at.desc()).limit(1)
+        )
+        if latest is None:
+            all_have_latest = False
+        else:
+            latest_total += latest.subscriber_count
+        if baseline is None:
+            all_have_baseline = False
+        else:
+            baseline_total += baseline.subscriber_count
+
+        channel_items.append({
+            "id": channel.id,
+            "title": channel.title,
+            "username": channel.username,
+            "subscribers": latest.subscriber_count if latest else None,
+            "subscribers_status": "Official" if latest else "Unavailable",
+        })
+
+    posts_7d = await session.scalar(
+        select(func.count(Post.id)).join(Channel).where(
+            Channel.is_active.is_(True), Post.published_at >= cutoff
+        )
+    ) or 0
+
+    subscribers = latest_total if all_have_latest else None
+    growth = latest_total - baseline_total if all_have_latest and all_have_baseline else None
     return {
-        "channels": [
-            {"id": item.id, "title": item.title, "username": item.username, "status": "Official"}
-            for item in channels
-        ],
-        "summary": {"subscribers": None, "growth_7d": None, "posts_7d": None},
-        "availability": {
-            "subscribers": "Unavailable",
-            "growth_7d": "Unavailable",
-            "posts_7d": "Unavailable",
+        "channels": channel_items,
+        "summary": {
+            "subscribers": subscribers,
+            "growth_7d": growth,
+            "posts_7d": posts_7d,
         },
+        "availability": {
+            "subscribers": "Official" if subscribers is not None else "Unavailable",
+            "growth_7d": "Calculated" if growth is not None else "Unavailable",
+            "posts_7d": "Collected",
+        },
+        "generated_at": now.isoformat(),
     }
