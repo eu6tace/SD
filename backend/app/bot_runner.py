@@ -5,7 +5,7 @@ from aiogram.filters import CommandStart
 from aiogram.types import (
     InlineKeyboardButton, InlineKeyboardMarkup, Message, Update, WebAppInfo,
 )
-from app.collector import collect_channel_post, collect_reaction_counts
+from app.collector import (\n    collect_active_subscriber_snapshots, collect_channel_post, collect_reaction_counts,\n)
 from app.core.config import settings
 
 bot = Bot(settings.bot_token)
@@ -44,13 +44,19 @@ async def on_reaction_count(update):
 
 async def main():
     if settings.polling_enabled:
-        await dp.start_polling(
-            bot,
-            allowed_updates=[
-                "message", "channel_post", "edited_channel_post",
-                "message_reaction", "message_reaction_count",
-            ],
-        )
+        scheduler_task = asyncio.create_task(subscriber_snapshot_loop())
+        try:
+            await dp.start_polling(
+                bot,
+                allowed_updates=[
+                    "message", "channel_post", "edited_channel_post",
+                    "message_reaction", "message_reaction_count",
+                ],
+            )
+        finally:
+            scheduler_task.cancel()
+            await asyncio.gather(scheduler_task, return_exceptions=True)
+            await bot.session.close()
     else:
         await bot.session.close()
 
