@@ -139,3 +139,32 @@ async def collect_subscriber_snapshot(bot, channel: Channel) -> int:
         ))
         await session.commit()
     return count
+
+
+async def collect_active_subscriber_snapshots(bot) -> dict[str, int]:
+    """Collect official member counts for all currently active channels."""
+    from app.db.session import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as session:
+        channels = (await session.scalars(
+            select(Channel).where(Channel.is_active.is_(True)).order_by(Channel.id)
+        )).all()
+        targets = [(channel.id, channel.telegram_id) for channel in channels]
+
+    results: dict[str, int] = {}
+    for channel_id, telegram_id in targets:
+        try:
+            count = await bot.get_chat_member_count(telegram_id)
+        except Exception:
+            # One inaccessible channel must not prevent collection for others.
+            continue
+        async with AsyncSessionLocal() as session:
+            session.add(ChannelSnapshot(
+                channel_id=channel_id,
+                subscriber_count=count,
+                captured_at=datetime.now(timezone.utc),
+                source="bot_api",
+            ))
+            await session.commit()
+        results[str(channel_id)] = count
+    return results
