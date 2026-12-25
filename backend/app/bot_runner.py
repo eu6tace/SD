@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from aiogram import BaseMiddleware, Bot, Dispatcher
 from aiogram.filters import CommandStart
@@ -11,6 +12,8 @@ from app.collector import (
     current_update_id,
 )
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 bot = Bot(settings.bot_token)
 dp = Dispatcher()
@@ -64,8 +67,8 @@ async def subscriber_snapshot_loop():
         try:
             await collect_active_subscriber_snapshots(bot)
         except Exception:
-            # Retry on the next cycle; polling must remain available.
-            pass
+            # Keep polling alive but make repeated collection failures observable.
+            logger.exception("Subscriber snapshot cycle failed")
         await asyncio.sleep(interval)
 
 
