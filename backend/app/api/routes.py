@@ -3,7 +3,7 @@ from typing import Annotated
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +12,7 @@ from app.api.channel_identifiers import parse_chat_reference
 from app.api.deps import require_owner
 from app.core.config import settings
 from app.db.session import get_session
-from app.models.entities import Channel, ChannelSnapshot, Post
+from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot
 
 router = APIRouter(prefix="/api")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -164,4 +164,95 @@ async def dashboard(_: OwnerDep, session: SessionDep):
             "posts_7d": "Collected",
         },
         "generated_at": now.isoformat(),
+    }
+
+
+@router.get("/channels/{channel_id}/subscribers/history")
+async def subscriber_history(
+    channel_id: int,
+    _: OwnerDep,
+    session: SessionDep,
+    days: int = Query(default=30, ge=1, le=365),
+):
+    channel = await session.get(Channel, channel_id)
+    if channel is None:
+        raise HTTPException(status_code=404, detail="Channel not found")
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    snapshots = (await session.scalars(
+        select(ChannelSnapshot)
+        .where(
+            ChannelSnapshot.channel_id == channel_id,
+            ChannelSnapshot.captured_at >= since,
+        )
+        .order_by(ChannelSnapshot.captured_at.asc())
+    )).all()
+    return {
+        "channel_id": channel_id,
+        "items": [
+            {
+                "captured_at": item.captured_at.isoformat(),
+                "subscribers": item.subscriber_count,
+                "status": "Official" if item.source == "bot_api" else "Collected",
+            }
+            for item in snapshots
+        ],
+        "availability": "Official" if snapshots and all(item.source == "bot_api" for item in snapshots) else ("Collected" if snapshots else "Unavailable"),
+    }
+
+
+@router.get("/channels/{channel_id}/posts")
+async def channel_posts(
+    channel_id: int,
+    _: OwnerDep,
+    session: SessionDep,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    channel = await session.get(Channel, channel_id)
+    if channel is None:
+        raise HTTPException(status_code=404, detail="Channel not found")
+
+    total = await session.scalar(
+        select(func.count(Post.id)).where(Post.channel_id == channel_id)
+    ) or 0
+    posts = (await session.scalars(
+        select(Post)
+        .where(Post.channel_id == channel_id)
+        .order_by(Post.published_at.desc(), Post.message_id.desc())
+        .limit(limit)
+        .offset(offset)
+    )).all()
+
+    post_ids = [post.id for post in posts]
+    latest_reactions: dict[int, dict[str, int]] = {}
+    if post_ids:
+        snapshots = (await session.scalars(
+            select(PostReactionSnapshot)
+            .where(PostReactionSnapshot.post_id.in_(post_ids))
+            .order_by(PostReactionSnapshot.captured_at.desc(), PostReactionSnapshot.id.desc())
+        )).all()
+        seen: set[tuple[int, str]] = set()
+        for snapshot in snapshots:
+            key = (snapshot.post_id, snapshot.emoji)
+            if key in seen:
+                continue
+            seen.add(key)
+            latest_reactions.setdefault(snapshot.post_id, {})[snapshot.emoji] = snapshot.count
+
+    return {
+        "channel_id": channel_id,
+        "items": [
+            {
+                "id": post.id,
+                "message_id": post.message_id,
+                "published_at": post.published_at.isoformat(),
+                "text": post.text,
+                "media_type": post.media_type,
+                "reactions": latest_reactions.get(post.id, {}),
+                "reactions_status": "Collected" if post.id in latest_reactions else "Unavailable",
+                "status": "Collected",
+            }
+            for post in posts
+        ],
+        "pagination": {"limit": limit, "offset": offset, "total": total},
     }
