@@ -14,6 +14,8 @@ type Channel = {
   subscribers_status: string;
 };
 
+type PostItem = { id: number; message_id: number; published_at: string; text: string | null; media_type: string; reactions: Record<string, number>; reactions_status: string; status: string };
+
 type Dashboard = {
   channels: Channel[];
   summary: { subscribers: number | null; growth_7d: number | null; posts_7d: number };
@@ -31,6 +33,8 @@ export default function App() {
   const [chat, setChat] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [postsByChannel, setPostsByChannel] = useState<Record<number, PostItem[]>>({});
+  const [expandedChannel, setExpandedChannel] = useState<number | null>(null);
   const initData = window.Telegram?.WebApp?.initData ?? '';
 
   async function request(path: string, init: RequestInit = {}) {
@@ -77,6 +81,18 @@ export default function App() {
     }
   }
 
+  async function togglePosts(id: number) {
+    if (expandedChannel === id) { setExpandedChannel(null); return; }
+    setExpandedChannel(id);
+    if (postsByChannel[id]) return;
+    try {
+      const result = await request(`/channels/${id}/posts?limit=20&offset=0`);
+      setPostsByChannel(current => ({ ...current, [id]: result.items ?? [] }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить публикации');
+    }
+  }
+
   async function disableChannel(id: number) {
     setBusy(true);
     try {
@@ -109,7 +125,8 @@ export default function App() {
       {!data?.channels.length ? <div className="empty"><div className="empty-icon">◈</div><strong>Пока нет подключённых каналов</strong><p>Добавь бота администратором канала, затем укажи @username или числовой ID.</p></div> :
         <div className="channel-list">{data.channels.map(channel => <article className="channel-row" key={channel.id}>
           <div><strong>{channel.title}</strong><small>{channel.username ? `@${channel.username}` : channel.id} · Подписчики: {format(channel.subscribers)}</small></div>
-          <button className="secondary" disabled={busy} onClick={() => void disableChannel(channel.id)}>Отключить</button>
+          <div className="channel-actions"><button className="secondary" disabled={busy} onClick={() => void togglePosts(channel.id)}>{expandedChannel === channel.id ? 'Скрыть посты' : 'Публикации'}</button><button className="secondary" disabled={busy} onClick={() => void disableChannel(channel.id)}>Отключить</button></div>
+          {expandedChannel === channel.id && <div className="post-list">{(postsByChannel[channel.id] ?? []).length === 0 ? <small>Пока нет собранных публикаций. Коллектор начинает историю после подключения бота.</small> : (postsByChannel[channel.id] ?? []).map(post => <article className="post-row" key={post.id}><strong>{post.text?.trim() || `[${post.media_type}]`}</strong><small>{new Date(post.published_at).toLocaleString('ru-RU')} · Реакции: {post.reactions_status === 'Unavailable' ? 'нет данных' : Object.entries(post.reactions).map(([emoji, count]) => `${emoji} ${count}`).join(' · ') || '0'}</small></article>)}</div>}
         </article>)}</div>}
     </section>
     <footer>Данные Bot API · История собирается с момента подключения · — означает отсутствие данных</footer>
