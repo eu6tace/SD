@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import logging
 from contextvars import ContextVar
 
 from sqlalchemy import select
@@ -6,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot, ProcessedUpdate
 
+logger = logging.getLogger(__name__)
 current_update_id: ContextVar[int | None] = ContextVar("current_update_id", default=None)
 
 
@@ -178,6 +180,7 @@ async def collect_active_subscriber_snapshots(bot) -> dict[str, int]:
             count = await bot.get_chat_member_count(telegram_id)
         except Exception:
             # One inaccessible channel must not prevent collection for others.
+            logger.exception("Subscriber count request failed for channel_id=%s", channel_id)
             continue
         async with AsyncSessionLocal() as session:
             session.add(ChannelSnapshot(
