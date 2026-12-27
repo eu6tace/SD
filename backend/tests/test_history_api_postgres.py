@@ -71,6 +71,8 @@ def test_subscriber_history_returns_ordered_official_snapshots():
 
         await engine.dispose()
 
+        await engine.dispose()
+
     asyncio.run(scenario())
 
 
@@ -136,6 +138,8 @@ def test_posts_history_paginates_and_returns_latest_reaction_state():
                 await session.delete(channel)
                 await session.commit()
 
+        await engine.dispose()
+
     asyncio.run(scenario())
 
 
@@ -149,5 +153,7 @@ def test_history_endpoints_return_404_for_unknown_channel():
             with pytest.raises(HTTPException) as posts_error:
                 await channel_posts(2_000_000_000, {"id": 1}, session, limit=10, offset=0)
             assert posts_error.value.status_code == 404
+
+        await engine.dispose()
 
     asyncio.run(scenario())
