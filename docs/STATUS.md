@@ -1,6 +1,6 @@
 # Development status
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 ## Baseline and decisions
 
@@ -17,10 +17,8 @@ The supplied `tg-analytics-starter.zip` is the project scaffold. The repository 
 - Reaction state keeps previously observed emoji keys and writes zero when an emoji disappears from the current aggregate payload.
 - Periodic subscriber snapshots for active channels; default interval is six hours, minimum five minutes. Per-channel failures are logged and do not stop other channels.
 - Dashboard summary with explicit data availability labels.
-- API history endpoints:
-  - `GET /api/channels/{channel_id}/posts?limit=50&offset=0`
-  - `GET /api/channels/{channel_id}/subscribers/history?days=30`
-- Mini App can expand a channel and view collected posts and the latest collected reaction state.
+- API history endpoints for channel posts (paginated) and subscriber snapshots.
+- Mini App can expand a channel and view collected posts, latest collected reaction state and subscriber history chart.
 
 ## Data semantics and limitations
 
@@ -33,20 +31,23 @@ Bot API does not provide channel post views, forwards, or a full historical arch
 
 ## Verification
 
-- GitHub Actions run 65 for commit `40ec403feba84afb4845874eede112d866fff3c7` completed successfully on 2026-12-25: backend tests and frontend production build both passed.
-- The API history, UI expansion, and scheduler logging changes made after that commit have not yet been covered by a confirmed CI run in this status revision.
-- No live Telegram bot/channel or PostgreSQL integration test has been executed in this environment.
+- GitHub Actions run 72 for commit `48e7b589167ca4e881540171078037d877562184` completed successfully on 2026-12-27: backend tests and frontend production build passed.
+- GitHub Actions run 73 for commit `9bf688555ff7b685c5978b51faa026da555f672b` completed successfully on 2026-12-27: backend tests and frontend production build passed.
+- A PostgreSQL migration smoke-test job has now been added to CI; its first execution is pending.
+- No live Telegram bot/channel or production deployment test has been executed in this environment.
+- Frontend dependencies still use `latest`; a reproducible npm lockfile and dependency/license inventory remain outstanding.
 - No real credentials or `.env` files are committed.
 
 ## Remaining before V1
 
-1. Add database-backed integration tests for channel lifecycle, pagination, snapshot history, collector transactions and migrations.
-2. Run the latest commit through GitHub Actions and fix any failures.
-3. Review dashboard aggregation semantics and add meaningful charts for subscriber and reaction history.
-4. Add robust collector/scheduler observability, retry/backoff and operational health checks.
+1. Add database-backed integration tests for channel lifecycle, pagination, snapshot history and collector transactions.
+2. Run the new PostgreSQL migration job and fix any migration/runtime failures.
+3. Add meaningful reaction-history visualization using only collected snapshots.
+4. Add robust collector/scheduler retry/backoff and operational health checks.
 5. Verify the complete Mini App flow with a real Telegram bot, owner account, channel and PostgreSQL instance.
-6. Finish dependency/license inventory, deployment documentation, HTTPS setup, backup/restore and production monitoring.
-7. Perform a security review of owner authentication, CORS, secrets and deployment configuration.
+6. Pin frontend dependencies, generate and commit the npm lockfile, and finish dependency/license inventory.
+7. Finish deployment documentation, HTTPS setup, backup/restore and production monitoring.
+8. Perform a security review of owner authentication, CORS, secrets and deployment configuration.
 
 ## Operational notes
 
