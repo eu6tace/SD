@@ -21,13 +21,15 @@ pytestmark = pytest.mark.skipif(
     reason="PostgreSQL integration tests require DATABASE_URL",
 )
 
-from app.api.routes import channel_posts, subscriber_history
+from app.api.routes import channel_posts, disable_channel, subscriber_history
 from app.db.session import AsyncSessionLocal, engine
+from app.collector import claim_update, current_update_id
 from app.models.entities import (
     Channel,
     ChannelSnapshot,
     Post,
     PostReactionSnapshot,
+    ProcessedUpdate,
 )
 
 
@@ -153,6 +155,57 @@ def test_history_endpoints_return_404_for_unknown_channel():
             with pytest.raises(HTTPException) as posts_error:
                 await channel_posts(2_000_000_000, {"id": 1}, session, limit=10, offset=0)
             assert posts_error.value.status_code == 404
+
+        await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+
+def test_channel_disable_and_update_claim_are_transactional():
+    async def scenario():
+        async with AsyncSessionLocal() as session:
+            channel = Channel(
+                telegram_id=-(int(datetime.now(timezone.utc).timestamp() * 1_000_000) % 8_000_000_000),
+                title="integration-disable-channel",
+                is_active=True,
+            )
+            session.add(channel)
+            await session.commit()
+            channel_id = channel.id
+
+            await disable_channel(channel_id, {"id": 1}, session)
+            await session.refresh(channel)
+            assert channel.is_active is False
+
+            with pytest.raises(HTTPException) as missing:
+                await disable_channel(2_000_000_001, {"id": 1}, session)
+            assert missing.value.status_code == 404
+
+        update_id = int(datetime.now(timezone.utc).timestamp() * 1_000_000) % 8_000_000_000
+        token = current_update_id.set(update_id)
+        try:
+            async with AsyncSessionLocal() as session:
+                async with session.begin():
+                    assert await claim_update(session) is True
+                    assert await claim_update(session) is False
+
+            async with AsyncSessionLocal() as session:
+                assert await claim_update(session) is False
+
+            rollback_id = update_id + 1
+            current_update_id.set(rollback_id)
+            async with AsyncSessionLocal() as session:
+                async with session.begin():
+                    assert await claim_update(session) is True
+                    await session.rollback()
+
+            async with AsyncSessionLocal() as session:
+                async with session.begin():
+                    assert await claim_update(session) is True
+
+        finally:
+            current_update_id.reset(token)
 
         await engine.dispose()
 

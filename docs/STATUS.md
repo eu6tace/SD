@@ -35,7 +35,7 @@ The supplied tg-analytics-starter.zip is the project scaffold. The agreed V1 sta
 - Run 72: backend tests and frontend production build passed.
 - Run 73: backend tests and frontend production build passed.
 - Run 75 (commit 23669823): backend tests, frontend production build, and PostgreSQL 16 Alembic migration smoke test all passed.
-- PostgreSQL history API integration tests: run 78 migrated schema and passed 2/3 tests. The pagination test failed because a pooled asyncpg connection was reused across separate asyncio.run event loops. Latest fix disposes the async engine pool after each test; awaiting CI.
+- PostgreSQL history API tests: run 78 passed 2/3; failure was asyncpg connection reuse across event loops. Commit 7240337 disposes engine pool after each test; run 80 checks the fix. Added transactional tests for channel disable, duplicate Telegram update IDs and rollback; pending CI.
 - Live Telegram/bot/channel and production physical verification is deferred until the owner returns home; automated development continues.
 - No live Telegram bot/channel or production deployment test has been executed in this environment.
 - Frontend dependencies still use latest; npm lockfile and dependency/license inventory remain outstanding.
