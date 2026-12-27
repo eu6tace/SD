@@ -22,3 +22,5 @@
 - Run 72: backend tests и frontend build прошли.
 - Run 73: backend tests и frontend build прошли.
 - Run 75: backend tests, frontend build и PostgreSQL migration smoke test прошли.
+
+- CI trigger: contents API commit after Git Data ref update so GitHub Actions executes the newly expanded PostgreSQL integration job.
