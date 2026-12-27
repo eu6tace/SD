@@ -23,4 +23,5 @@
 - Run 73: backend tests и frontend build прошли.
 - Run 75: backend tests, frontend build и PostgreSQL migration smoke test прошли.
 
-- CI run 76: frontend build passed; backend unit-test collection failed because importing the route module requires settings values. Added non-secret test defaults before imports; corrected CI run is pending.
+- CI run 78: frontend build and backend unit tests passed; PostgreSQL migrations passed; history API integration tests: 2 passed, 1 failed. Root cause: pooled asyncpg connection crossed asyncio.run event loops. Added engine pool disposal between tests; awaiting rerun.
+- Live Telegram and production physical checks deferred until owner returns home; automated CI and implementation continue.

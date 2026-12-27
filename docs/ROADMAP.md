@@ -36,7 +36,7 @@ BLOCKED — требуется внешнее действие/доступ; TOD
 - [x] API истории снимков подписчиков.
 - [x] [Частично] Интеграционные тесты истории на PostgreSQL добавлены; требуется подтверждение CI.
 - [ ] Интеграционные тесты жизненного цикла канала, транзакций коллектора и идемпотентности на PostgreSQL.
-Проверка: history API PostgreSQL tests ожидают первого запуска в CI.
+Проверка: run 78 — frontend build и backend unit tests прошли; PostgreSQL миграции прошли, два API tests passed, один failed из-за asyncpg connection pool reuse across event loops. Исправление опубликовано, ожидает CI. Live-проверка Telegram отложена до возвращения владельца домой и не блокирует автоматическую разработку.
 Зависимости: PostgreSQL service job.
 
 ## Этап 4. Mini App интерфейс — IN PROGRESS
@@ -64,4 +64,4 @@ BLOCKED — требуется внешнее действие/доступ; TOD
 ## Текущая позиция
 Последний подтверждённый блок: PostgreSQL migration smoke test + backend tests + frontend build (run 75).
 Текущий этап: Этап 3 — интеграционные тесты API на PostgreSQL.
-Следующая задача: дождаться CI для history API tests; при успехе продолжить транзакционные тесты коллектора и идемпотентности.
+Следующая задача: подтвердить исправление asyncpg pool lifecycle; затем добавить PostgreSQL tests коллектора и идемпотентности. Live-проверка Telegram и production окружения отложена до возвращения владельца домой.

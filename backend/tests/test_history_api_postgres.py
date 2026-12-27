@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 from app.api.routes import channel_posts, subscriber_history
-from app.db.session import AsyncSessionLocal
+from app.db.session import AsyncSessionLocal, engine
 from app.models.entities import (
     Channel,
     ChannelSnapshot,
@@ -68,6 +68,8 @@ def test_subscriber_history_returns_ordered_official_snapshots():
             finally:
                 await session.delete(channel)
                 await session.commit()
+
+        await engine.dispose()
 
     asyncio.run(scenario())
 
