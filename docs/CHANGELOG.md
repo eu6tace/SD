@@ -23,4 +23,4 @@
 - Run 73: backend tests и frontend build прошли.
 - Run 75: backend tests, frontend build и PostgreSQL migration smoke test прошли.
 
-- CI trigger: contents API commit after Git Data ref update so GitHub Actions executes the newly expanded PostgreSQL integration job.
+- CI run 76: frontend build passed; backend unit-test collection failed because importing the route module requires settings values. Added non-secret test defaults before imports; corrected CI run is pending.

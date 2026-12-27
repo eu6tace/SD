@@ -7,6 +7,12 @@ import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 
+# Route imports instantiate application settings during collection. Keep the
+# lightweight unit-test job hermetic when no deployment environment is present.
+os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
+os.environ.setdefault("OWNER_TELEGRAM_ID", "123456789")
+os.environ.setdefault("WEBAPP_URL", "https://example.invalid")
+
 import pytest
 from fastapi import HTTPException
 

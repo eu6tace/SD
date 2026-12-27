@@ -35,7 +35,7 @@ The supplied tg-analytics-starter.zip is the project scaffold. The agreed V1 sta
 - Run 72: backend tests and frontend production build passed.
 - Run 73: backend tests and frontend production build passed.
 - Run 75 (commit 23669823): backend tests, frontend production build, and PostgreSQL 16 Alembic migration smoke test all passed.
-- PostgreSQL history API integration tests are newly added and await CI confirmation.
+- PostgreSQL history API integration tests are newly added. First CI attempt exposed missing safe settings defaults during test collection; corrected in the latest commit and awaiting rerun.
 - No live Telegram bot/channel or production deployment test has been executed in this environment.
 - Frontend dependencies still use latest; npm lockfile and dependency/license inventory remain outstanding.
 - No real credentials or .env files are committed.
