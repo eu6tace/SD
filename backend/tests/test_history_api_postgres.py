@@ -1,0 +1,145 @@
+"""Database-backed history API tests.
+
+These tests run in the PostgreSQL CI job after Alembic migrations. They are
+skipped in the lightweight unit-test job where DATABASE_URL is not configured.
+"""
+import asyncio
+import os
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi import HTTPException
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("DATABASE_URL"),
+    reason="PostgreSQL integration tests require DATABASE_URL",
+)
+
+from app.api.routes import channel_posts, subscriber_history
+from app.db.session import AsyncSessionLocal
+from app.models.entities import (
+    Channel,
+    ChannelSnapshot,
+    Post,
+    PostReactionSnapshot,
+)
+
+
+def test_subscriber_history_returns_ordered_official_snapshots():
+    async def scenario():
+        async with AsyncSessionLocal() as session:
+            now = datetime.now(timezone.utc)
+            channel = Channel(
+                telegram_id=-(int(now.timestamp() * 1_000_000) % 8_000_000_000),
+                title="integration-subscriber-history",
+                is_active=True,
+            )
+            session.add(channel)
+            await session.flush()
+            session.add_all([
+                ChannelSnapshot(
+                    channel_id=channel.id,
+                    subscriber_count=120,
+                    captured_at=now - timedelta(days=2),
+                    source="bot_api",
+                ),
+                ChannelSnapshot(
+                    channel_id=channel.id,
+                    subscriber_count=135,
+                    captured_at=now - timedelta(days=1),
+                    source="bot_api",
+                ),
+            ])
+            await session.commit()
+
+            try:
+                result = await subscriber_history(
+                    channel.id, {"id": 1}, session, days=30
+                )
+                assert [item["subscribers"] for item in result["items"]] == [120, 135]
+                assert result["availability"] == "Official"
+                assert all(item["status"] == "Official" for item in result["items"])
+            finally:
+                await session.delete(channel)
+                await session.commit()
+
+    asyncio.run(scenario())
+
+
+def test_posts_history_paginates_and_returns_latest_reaction_state():
+    async def scenario():
+        async with AsyncSessionLocal() as session:
+            now = datetime.now(timezone.utc)
+            channel = Channel(
+                telegram_id=-(int(now.timestamp() * 1_000_000) % 8_000_000_000),
+                title="integration-post-history",
+                is_active=True,
+            )
+            session.add(channel)
+            await session.flush()
+
+            posts = [
+                Post(
+                    channel_id=channel.id,
+                    message_id=message_id,
+                    published_at=now - timedelta(hours=hours_ago),
+                    text=f"post-{message_id}",
+                    media_type="text",
+                )
+                for message_id, hours_ago in [(101, 3), (102, 2), (103, 1)]
+            ]
+            session.add_all(posts)
+            await session.flush()
+            middle_post = posts[1]
+            session.add_all([
+                PostReactionSnapshot(
+                    post_id=middle_post.id,
+                    emoji="🔥",
+                    count=1,
+                    captured_at=now - timedelta(minutes=2),
+                ),
+                PostReactionSnapshot(
+                    post_id=middle_post.id,
+                    emoji="🔥",
+                    count=4,
+                    captured_at=now - timedelta(minutes=1),
+                ),
+                PostReactionSnapshot(
+                    post_id=middle_post.id,
+                    emoji="❤️",
+                    count=2,
+                    captured_at=now - timedelta(minutes=1),
+                ),
+            ])
+            await session.commit()
+
+            try:
+                result = await channel_posts(
+                    channel.id, {"id": 1}, session, limit=1, offset=1
+                )
+                assert result["pagination"] == {"limit": 1, "offset": 1, "total": 3}
+                assert len(result["items"]) == 1
+                item = result["items"][0]
+                assert item["message_id"] == 102
+                assert item["reactions"] == {"🔥": 4, "❤️": 2}
+                assert item["reactions_status"] == "Collected"
+                assert item["status"] == "Collected"
+            finally:
+                await session.delete(channel)
+                await session.commit()
+
+    asyncio.run(scenario())
+
+
+def test_history_endpoints_return_404_for_unknown_channel():
+    async def scenario():
+        async with AsyncSessionLocal() as session:
+            with pytest.raises(HTTPException) as history_error:
+                await subscriber_history(2_000_000_000, {"id": 1}, session, days=30)
+            assert history_error.value.status_code == 404
+
+            with pytest.raises(HTTPException) as posts_error:
+                await channel_posts(2_000_000_000, {"id": 1}, session, limit=10, offset=0)
+            assert posts_error.value.status_code == 404
+
+    asyncio.run(scenario())

@@ -23,11 +23,11 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
         run: python -m pip install -r backend/requirements.txt
-      - name: Run tests
+      - name: Run unit tests
         run: python -m pytest -q
 
   postgres-migrations:
-    name: PostgreSQL migration smoke test
+    name: PostgreSQL migrations and integration tests
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -61,6 +61,8 @@ jobs:
       - name: Apply migrations
         working-directory: backend
         run: alembic upgrade head
+      - name: Run PostgreSQL integration tests
+        run: python -m pytest -q backend/tests/test_history_api_postgres.py
 
   frontend:
     name: Frontend build
