@@ -200,6 +200,39 @@ async def subscriber_history(
     }
 
 
+@router.get("/channels/{channel_id}/reactions/history")
+async def reaction_history(
+    channel_id: int,
+    _: OwnerDep,
+    session: SessionDep,
+    days: int = Query(default=30, ge=1, le=365),
+):
+    """Return observed per-post reaction snapshots, not an inferred channel total."""
+    channel = await session.get(Channel, channel_id)
+    if channel is None:
+        raise HTTPException(status_code=404, detail="Channel not found")
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    rows = (await session.execute(
+        select(PostReactionSnapshot.captured_at, PostReactionSnapshot.post_id, Post.message_id, PostReactionSnapshot.count)
+        .join(Post, Post.id == PostReactionSnapshot.post_id)
+        .where(Post.channel_id == channel_id, PostReactionSnapshot.captured_at >= since)
+        .order_by(PostReactionSnapshot.captured_at.asc(), Post.message_id.asc())
+    )).all()
+    grouped: dict[tuple[datetime, int, int], int] = {}
+    for captured_at, post_id, message_id, count in rows:
+        key = (captured_at, post_id, message_id)
+        grouped[key] = grouped.get(key, 0) + count
+    items = [
+        {"captured_at": captured_at.isoformat(), "message_id": message_id, "total_reactions": total, "status": "Collected"}
+        for (captured_at, _post_id, message_id), total in grouped.items()
+    ]
+    return {
+        "channel_id": channel_id,
+        "items": items,
+        "availability": "Collected" if items else "Unavailable",
+        "series_semantics": "Each point sums one observed update for one post; it is not a channel-wide total.",
+    }
+
 @router.get("/channels/{channel_id}/posts")
 async def channel_posts(
     channel_id: int,
