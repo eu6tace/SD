@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
     reason="PostgreSQL integration tests require DATABASE_URL",
 )
 
-from app.api.routes import channel_posts, disable_channel, subscriber_history
+from app.api.routes import channel_posts, disable_channel, reaction_history, subscriber_history
 from app.db.session import AsyncSessionLocal, engine
 from app.collector import claim_update, current_update_id
 from app.models.entities import (
@@ -209,4 +209,34 @@ def test_channel_disable_and_update_claim_are_transactional():
 
         await engine.dispose()
 
+    asyncio.run(scenario())
+
+
+def test_reaction_history_returns_observed_per_post_snapshots():
+    async def scenario():
+        async with AsyncSessionLocal() as session:
+            now = datetime.now(timezone.utc)
+            channel = Channel(telegram_id=-(int(now.timestamp() * 1_000_000) % 8_000_000_000), title="integration-reaction-history", is_active=True)
+            session.add(channel)
+            await session.flush()
+            post = Post(channel_id=channel.id, message_id=501, published_at=now - timedelta(days=1), text="reaction history", media_type="text")
+            session.add(post)
+            await session.flush()
+            captured_at = now - timedelta(minutes=3)
+            session.add_all([
+                PostReactionSnapshot(post_id=post.id, emoji="🔥", count=4, captured_at=captured_at),
+                PostReactionSnapshot(post_id=post.id, emoji="❤️", count=2, captured_at=captured_at),
+                PostReactionSnapshot(post_id=post.id, emoji="🔥", count=7, captured_at=now - timedelta(minutes=2)),
+            ])
+            await session.commit()
+            try:
+                result = await reaction_history(channel.id, {"id": 1}, session, days=30)
+                assert result["availability"] == "Collected"
+                assert [item["total_reactions"] for item in result["items"]] == [6, 7]
+                assert all(item["message_id"] == 501 for item in result["items"])
+                assert "not a channel-wide total" in result["series_semantics"]
+            finally:
+                await session.delete(channel)
+                await session.commit()
+        await engine.dispose()
     asyncio.run(scenario())
