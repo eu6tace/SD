@@ -73,8 +73,6 @@ def test_subscriber_history_returns_ordered_official_snapshots():
 
         await engine.dispose()
 
-        await engine.dispose()
-
     asyncio.run(scenario())
 
 
