@@ -34,3 +34,10 @@
 - 1e1f851: added Mini App reaction-history chart with explicit semantics; points are not presented as a channel-wide total.
 - fa8989a: added responsive styling for the chart.
 - CI for the reaction-history block is queued/in progress; no success claim until all jobs complete.
+
+
+## 2026-12-29
+- CI run 91 for fb847b8: Backend tests, Frontend build and PostgreSQL migration/integration tests all SUCCESS; reaction-history UI/API block is validated.
+- 36cab07: separated process liveness from database readiness; /health/ready executes SELECT 1 and returns HTTP 503 when PostgreSQL is unavailable. Legacy /health remains readiness-compatible.
+- 5e39885: added tests for liveness, healthy readiness and database-unavailable readiness.
+- Health-check CI validation is pending.
