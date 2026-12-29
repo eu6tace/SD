@@ -7,13 +7,11 @@
 ## Этап 0. Исходный каркас и архитектура — DONE
 - [x] tg-analytics-starter.zip использован как исходный каркас и перенесён в eu6tace/SD.
 - [x] Docker Compose, backend/frontend и конфигурационные шаблоны.
-Проверка: структура репозитория и CI build/test.
 
 ## Этап 1. Безопасность владельца и подключение каналов — DONE
 - [x] Проверка Telegram Mini App initData: подпись, срок действия, дубли ключей, owner ID.
 - [x] Owner-only API каналов.
 - [x] Проверка типа канала и прав администратора бота через Bot API.
-Проверка: GitHub Actions backend unit tests.
 
 ## Этап 2. Сбор и хранение Bot API данных — DONE
 - [x] PostgreSQL schema и Alembic migration.
@@ -27,19 +25,19 @@
 - [x] Dashboard summary и Official / Collected / Calculated / Unavailable.
 - [x] Пагинированная история публикаций и история subscriber snapshots.
 - [x] PostgreSQL integration tests: история, пагинация, 404, отключение канала, duplicate update claim и rollback/retry.
-Проверка: CI run 82 (2026-12-27) — Backend, Frontend, PostgreSQL migration + integration tests: SUCCESS.
-Run: https://github.com/eu6tace/SD/actions/runs/52097520014
+Проверка: CI run 82 — SUCCESS.
 
-## Этап 4. Mini App интерфейс — IN PROGRESS
+## Этап 4. Mini App интерфейс — DONE
 - [x] Dark Premium dashboard, список каналов, публикации и последние реакции.
 - [x] График истории подписчиков.
 - [x] API истории агрегированных снимков реакций по публикациям.
 - [x] График наблюдаемой динамики реакций с явным пояснением семантики точек.
-- [ ] Подтвердить новые API/UI изменения в CI и исправить выявленные ошибки.
-Ограничение графика: каждая точка — сумма реакций одной публикации в конкретном полученном update, а не общий показатель канала.
+- [x] CI run 91 подтвердил backend, frontend и PostgreSQL integration tests.
 
-## Этап 5. Надёжность и воспроизводимость — TODO
-- [ ] Retry/backoff, health checks коллектора и планировщика.
+## Этап 5. Надёжность и воспроизводимость — IN PROGRESS
+- [x] Разделены liveness и readiness endpoints; readiness проверяет PostgreSQL.
+- [x] Добавлены unit tests для успешного и неуспешного readiness.
+- [ ] Retry/backoff коллектора и планировщика.
 - [ ] Зафиксировать frontend dependencies и добавить npm lockfile.
 - [ ] Инвентаризация зависимостей и лицензий.
 - [ ] Security review CORS, initData, конфигурации и секретов.
@@ -51,4 +49,4 @@ Run: https://github.com/eu6tace/SD/actions/runs/52097520014
 - [ ] Финальный проверяемый V1 отчёт.
 
 ## Текущая позиция
-Этап 3 закрыт по успешному run 82. Выполнен блок API + Mini App истории реакций; его CI ещё выполняется. Следующий блок после CI — надёжность и воспроизводимость (этап 5).
+Этап 4 подтверждён CI run 91 (2026-12-28). Начат этап 5: readiness теперь отдельно проверяет PostgreSQL; новый тестовый блок ожидает CI.
