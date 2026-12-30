@@ -1,11 +1,11 @@
 # Development status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Current roadmap position
 - Stage 3 — DONE.
 - Stage 4 — DONE; reaction history API and Mini App chart passed CI run 91.
-- Stage 5 — IN PROGRESS; liveness/readiness separation implemented, tests added, CI pending.
+- Stage 5 — IN PROGRESS; liveness/readiness separation implemented. The first health-check CI run exposed missing test-only settings during collection; fixed by supplying non-secret placeholders in the health test module. Validation is running in CI run 97.
 - Canonical order: [ROADMAP.md](ROADMAP.md). Change history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
@@ -17,7 +17,7 @@ The supplied tg-analytics-starter.zip is the scaffold. Stack remains Python, Fas
 - Alembic schema for channels, subscriber snapshots, posts, reaction snapshots and processed update IDs.
 - Collector persists channel posts, edits and aggregate reaction-count updates.
 - Telegram update IDs are transactionally claimed with post/reaction writes; duplicates are ignored.
-- Periodic subscriber snapshots; per-channel failures do not stop other channels.
+- Periodic subscriber snapshots; per-channel failures do not stop collection for other channels.
 - Dashboard summary with explicit data availability labels.
 - API history for posts, subscriber snapshots and per-post reaction snapshots.
 - Mini App dashboard, channel management, post list, subscriber history chart and reaction history chart.
@@ -33,8 +33,9 @@ The supplied tg-analytics-starter.zip is the scaffold. Stack remains Python, Fas
 
 ## Verification
 - CI run 82: Backend tests, Frontend build, PostgreSQL migrations and integration tests all SUCCESS.
-- CI run 91 for fb847b8: Backend tests, Frontend build, PostgreSQL migrations and integration tests all SUCCESS.
-- New health-check tests and implementation are pushed; CI status is pending.
+- CI run 91: Backend tests, Frontend build and PostgreSQL migration/integration tests all SUCCESS.
+- CI run 96: Backend tests FAILED during collection because test_health imported Settings without test environment placeholders; PostgreSQL integration and frontend jobs SUCCESS.
+- Fix committed as ac522814c2820118b00056d8384cc7ce9e127d63; CI run 97 is queued.
 - No live Telegram bot/channel or production deployment test has been executed; physical verification is deferred until the owner returns home.
 - Frontend dependencies still use latest; lockfile and dependency/license inventory remain outstanding.
 - No real credentials or .env files are committed.
