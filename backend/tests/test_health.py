@@ -1,4 +1,11 @@
 import asyncio
+import os
+
+# Importing the application constructs Settings at module import time.
+# Use non-secret placeholders for isolated unit tests only.
+os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
+os.environ.setdefault("OWNER_TELEGRAM_ID", "123456789")
+os.environ.setdefault("WEBAPP_URL", "https://example.invalid")
 
 from fastapi import HTTPException
 
