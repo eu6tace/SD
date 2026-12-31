@@ -39,3 +39,11 @@
 - 5e39885: added tests for liveness, healthy readiness and database-unavailable readiness.
 - CI run 96 exposed a backend test collection error: Settings requires BOT_TOKEN, OWNER_TELEGRAM_ID and WEBAPP_URL at import time. PostgreSQL integration and frontend jobs passed.
 - ac52281: health tests now set safe non-secret placeholders before importing the application. CI run 97 queued; health block is not marked verified until it passes.
+
+
+## 2026-12-31
+- Verified CI run 99 for commit 2122d0a: Backend tests, Frontend build and PostgreSQL migrations/integration tests all SUCCESS. This closes the health-check test isolation regression.
+- b62e603: added bounded async retry helper for transient Telegram network/server/rate-limit errors.
+- 40b88a9: subscriber count requests now use retry helper.
+- 3e0d401, ba6c295, 442acade: retry tests added; Telegram retry_after is respected exactly rather than shortened to the local exponential-backoff cap.
+- Retry implementation is not marked DONE until the CI run for these commits passes.
