@@ -133,7 +133,7 @@ def test_retry_async_does_not_retry_non_transient_errors():
     assert calls == 1
 
 
-def test_retry_async_caps_retry_after_delay():
+def test_retry_async_honors_retry_after_delay():
     from app.retry import retry_async
 
     class RateLimitError(Exception):
@@ -159,4 +159,4 @@ def test_retry_async_caps_retry_after_delay():
         retryable=(RateLimitError,),
         sleep=fake_sleep,
     )) == 42
-    assert delays == [10]
+    assert delays == [120]
