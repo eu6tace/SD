@@ -35,7 +35,11 @@ async def retry_async(
             if attempt + 1 >= attempts:
                 raise
             retry_after = getattr(exc, "retry_after", None)
-            delay = float(retry_after) if retry_after is not None else base_delay * (2 ** attempt)
-            await sleep(min(max_delay, max(0.0, delay)))
+            if retry_after is not None:
+                # Telegram's 429 retry_after is a server instruction; do not retry early.
+                delay = max(0.0, float(retry_after))
+            else:
+                delay = min(max_delay, base_delay * (2 ** attempt))
+            await sleep(delay)
 
     raise RuntimeError("unreachable retry state")
