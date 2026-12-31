@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.models.entities import Channel, ChannelSnapshot, Post, PostReactionSnapshot, ProcessedUpdate
+from app.retry import retry_async
 
 logger = logging.getLogger(__name__)
 current_update_id: ContextVar[int | None] = ContextVar("current_update_id", default=None)
@@ -126,8 +127,6 @@ async def collect_reaction_counts(update) -> bool:
         if not await claim_update(session):
             return False
 
-        # The update is a full aggregate state. Preserve previously observed emoji keys
-        # and explicitly write zero when an emoji disappears from the current payload.
         known_emojis = set((await session.scalars(
             select(PostReactionSnapshot.emoji).where(PostReactionSnapshot.post_id == post.id)
         )).all())
@@ -152,7 +151,7 @@ async def collect_reaction_counts(update) -> bool:
 async def collect_subscriber_snapshot(bot, channel: Channel) -> int:
     """Read the current official member count and persist a timestamped snapshot."""
     from app.db.session import AsyncSessionLocal
-    count = await bot.get_chat_member_count(channel.telegram_id)
+    count = await retry_async(lambda: bot.get_chat_member_count(channel.telegram_id))
     async with AsyncSessionLocal() as session:
         session.add(ChannelSnapshot(
             channel_id=channel.id,
@@ -177,9 +176,8 @@ async def collect_active_subscriber_snapshots(bot) -> dict[str, int]:
     results: dict[str, int] = {}
     for channel_id, telegram_id in targets:
         try:
-            count = await bot.get_chat_member_count(telegram_id)
+            count = await retry_async(lambda: bot.get_chat_member_count(telegram_id))
         except Exception:
-            # One inaccessible channel must not prevent collection for others.
             logger.exception("Subscriber count request failed for channel_id=%s", channel_id)
             continue
         async with AsyncSessionLocal() as session:
