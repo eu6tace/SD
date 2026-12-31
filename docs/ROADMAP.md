@@ -36,8 +36,9 @@
 
 ## Этап 5. Надёжность и воспроизводимость — IN PROGRESS
 - [x] Разделены liveness и readiness endpoints; readiness проверяет PostgreSQL.
-- [x] Добавлены unit tests для успешного и неуспешного readiness.
-- [ ] Retry/backoff коллектора и планировщика.
+- [x] Добавлены unit tests для успешного и неуспешного readiness; CI run 99 прошёл.
+- [ ] Retry/backoff для временных Telegram API ошибок: helper и тесты добавлены, ожидают CI; Telegram retry_after соблюдается точно.
+- [ ] Retry/backoff коллектора и планировщика для временных ошибок БД и инфраструктуры.
 - [ ] Зафиксировать frontend dependencies и добавить npm lockfile.
 - [ ] Инвентаризация зависимостей и лицензий.
 - [ ] Security review CORS, initData, конфигурации и секретов.
@@ -49,4 +50,4 @@
 - [ ] Финальный проверяемый V1 отчёт.
 
 ## Текущая позиция
-Этап 4 подтверждён CI run 91 (2026-12-28). Начат этап 5: readiness теперь отдельно проверяет PostgreSQL; новый тестовый блок ожидает CI.
+Этап 4 подтверждён CI run 91 (2026-12-28). Health checks подтверждены CI run 99 (2026-12-30). Добавлен retry helper для временных Telegram API ошибок; тесты ожидают новый CI.
