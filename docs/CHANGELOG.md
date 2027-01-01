@@ -2,6 +2,11 @@
 
 История ведётся по фактически опубликованным изменениям. Детали проверок и статусы задач — в ROADMAP.md и STATUS.md.
 
+## 2027-01-01
+- Проверены GitHub Actions run 106 и 107 для предыдущих изменений retry: Backend tests, Frontend build и PostgreSQL migrations/integration tests — SUCCESS.
+- Retry/backoff Telegram API helper и его использование при сборе subscriber count теперь подтверждены CI run 107 (commit d644fc83b187e63ed8e14f302805647ec36f9adf).
+- Зафиксирован следующий приоритет этапа 5: npm lockfile + npm ci, затем inventory лицензий и security review.
+
 ## 2026-12-27
 - Добавлен GitHub Actions PostgreSQL 16 migration smoke test.
 - Run 75 для commit 23669823: Backend tests — success; Frontend build — success; PostgreSQL migration smoke test — success.
@@ -34,16 +39,15 @@
 - CI for the reaction-history block is queued/in progress; no success claim until all jobs complete.
 
 ## 2026-12-29
-- CI run 91 for fb847b8: Backend tests, Frontend build and PostgreSQL migration/integration tests all SUCCESS; reaction-history UI/API block is validated.
-- 36cab07: separated process liveness from database readiness; /health/ready executes SELECT 1 and returns HTTP 503 when PostgreSQL is unavailable. Legacy /health remains readiness-compatible.
+- CI run 91 for fb847b8: Backend tests, Frontend build and PostgreSQL migration/integration tests all SUCCESS.
+- 36cab07: separated process liveness from database readiness; /health/ready executes SELECT 1 and returns HTTP 503 when PostgreSQL is unavailable.
 - 5e39885: added tests for liveness, healthy readiness and database-unavailable readiness.
 - CI run 96 exposed a backend test collection error: Settings requires BOT_TOKEN, OWNER_TELEGRAM_ID and WEBAPP_URL at import time. PostgreSQL integration and frontend jobs passed.
-- ac52281: health tests now set safe non-secret placeholders before importing the application. CI run 97 queued; health block is not marked verified until it passes.
-
+- ac52281: health tests now set safe non-secret placeholders before importing the application.
 
 ## 2026-12-31
-- Verified CI run 99 for commit 2122d0a: Backend tests, Frontend build and PostgreSQL migrations/integration tests all SUCCESS. This closes the health-check test isolation regression.
+- Verified CI run 99 for commit 2122d0a: Backend tests, Frontend build, PostgreSQL migrations/integration tests all SUCCESS.
 - b62e603: added bounded async retry helper for transient Telegram network/server/rate-limit errors.
 - 40b88a9: subscriber count requests now use retry helper.
 - 3e0d401, ba6c295, 442acade: retry tests added; Telegram retry_after is respected exactly rather than shortened to the local exponential-backoff cap.
-- Retry implementation is not marked DONE until the CI run for these commits passes.
+- CI runs 106 and 107 completed successfully. Run 107 verified backend tests, frontend build and PostgreSQL migration/integration tests for commit d644fc83b187e63ed8e14f302805647ec36f9adf.
