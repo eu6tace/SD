@@ -2,6 +2,10 @@
 
 История ведётся по фактически опубликованным изменениям. Детали проверок и статусы задач — в ROADMAP.md и STATUS.md.
 
+## 2027-01-02
+- Re-audited main at efddaacaba28ef30568a90df9e10025af1da123d. GitHub Actions run 110 completed successfully: Backend tests, Frontend build and PostgreSQL migration/integration tests all SUCCESS.
+- Added docs/DEPENDENCY_AUDIT.md: initial frontend/backend manifest and license-file audit. Confirmed no frontend package-lock.json and no root LICENSE; exact/transitive dependency inventory remains open.
+
 ## 2027-01-01
 - Проверены GitHub Actions run 106 и 107 для предыдущих изменений retry: Backend tests, Frontend build и PostgreSQL migrations/integration tests — SUCCESS.
 - Retry/backoff Telegram API helper и его использование при сборе subscriber count теперь подтверждены CI run 107 (commit d644fc83b187e63ed8e14f302805647ec36f9adf).
