@@ -38,7 +38,7 @@ The supplied tg-analytics-starter.zip is the scaffold. Stack remains Python, Fas
 - Fix committed as ac522814c2820118b00056d8384cc7ce9e127d63; CI run 99 passed all three jobs, including health tests.
 - Retry helper and subscriber-count integration committed 2026-12-31; CI run 107 (commit d644fc83b187e63ed8e14f302805647ec36f9adf) passed Backend tests, Frontend build and PostgreSQL migrations/integration tests.
 - No live Telegram bot/channel or production deployment test has been executed; physical verification is deferred until the owner returns home.
-- Frontend dependencies still use latest; package-lock.json is absent. Reproducible npm ci install remains outstanding.
+- Initial dependency/license audit recorded in [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md): frontend direct dependencies use latest, package-lock.json and root LICENSE are absent; Python requirements are ranges. Full transitive inventory and reproducible npm ci install remain outstanding.
 - No real credentials or .env files are committed.
 
 ## Remaining before V1
