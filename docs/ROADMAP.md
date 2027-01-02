@@ -41,7 +41,7 @@
 - [x] Retry helper и сборщик subscriber snapshots прошли Backend, Frontend и PostgreSQL CI jobs в run 107 (2026-12-31).
 - [ ] Retry/backoff транзакций PostgreSQL для временных инфраструктурных ошибок с безопасным повтором всей транзакции.
 - [ ] Зафиксировать frontend dependencies и добавить npm lockfile; перевести CI на npm ci.
-- [ ] Инвентаризация зависимостей и лицензий.
+- [x] Первичный аудит прямых зависимостей/лицензий и репозиторных lock/license файлов; подробности в [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md). Полная транзитивная инвентаризация остаётся TODO до фиксации lockfiles.
 - [ ] Security review CORS, initData, конфигурации и секретов.
 
 ## Этап 6. Выпуск V1 — TODO
